@@ -21,9 +21,10 @@ from PIL import Image, ImageChops
 BASE_URL = "http://127.0.0.1:8765/dev/"
 SHOTS = {
     # name: (page and query, window width, window height)
-    "card-styles": ("preview.html?bare&state=smoke", 1100, 420),
+    "card-styles": ("preview.html?bare&state=smoke", 1100, 640),
     "states-device": ("screenshots.html?shot=device", 1040, 900),
     "states-alert": ("screenshots.html?shot=alert", 960, 760),
+    "states-summary": ("screenshots.html?shot=summary", 980, 620),
     "states-rooms": ("screenshots.html?shot=rooms", 1160, 620),
 }
 OUT = Path(__file__).resolve().parent.parent / "docs" / "screenshots"

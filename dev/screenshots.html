@@ -24,7 +24,7 @@
 <script>customElements.define("ha-card", class extends HTMLElement {});</script>
 <script src="../dist/smoke-watch-card.js"></script>
 <script>
-  /* ?shot=device|alert|rooms&lang=de|en&theme=dark */
+  /* ?shot=device|alert|summary|rooms&lang=de|en&theme=dark */
   const params = new URLSearchParams(location.search);
   const SHOT = params.get("shot") || "device";
   const EN = params.get("lang") === "en";
@@ -86,6 +86,16 @@
       [L("Wartung fällig", "Maintenance due"), { schlafzimmer: { battery: "on" }, keller: { eol: "on", battery: "on" } }],
       [L("Alarm", "Alarm"), { flur: { smoke: "on" }, keller: { online: "off" } }],
     ].map(([label, over]) => [label, { style: "rooms", entities: ALL }, over]);
+  } else if (SHOT === "summary") {
+    columns = "repeat(2, 440px)";
+    const TWO = ALL.slice(0, 2), THREE = ALL.slice(0, 3);
+    items = [
+      [L("Alles in Ordnung", "All clear"), TWO, {}],
+      [L("Batterie schwach", "Battery low"), TWO, { schlafzimmer: { battery: "on" } }],
+      [L("Rauch", "Smoke"), TWO, { flur: { smoke: "on" } }],
+      [L("Drei Melder, zwei mit Problem", "Three detectors, two with a problem"), THREE,
+        { schlafzimmer: { online: "off" }, kinderzimmer: { eol: "on" } }],
+    ].map(([label, entities, over]) => [label, { style: "summary", entities }, over]);
   } else {
     columns = SHOT === "alert" ? "repeat(2, 420px)" : "repeat(3, 300px)";
     items = Object.values(STATES).map(([label, o]) => [

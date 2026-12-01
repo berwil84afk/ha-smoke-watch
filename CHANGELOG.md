@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+
+- New style **summary** (`summary`) for two or three detectors: the overall state large on top with ring and LED, below one compact line per detector. Lines with a problem are tinted and name it.
+- Changed: without `style`, two or three detectors now get the summary instead of the room list. To keep the room list, set `style: rooms`. From four detectors on it stays the room list.
+- Fixed: the alert block missed the space after the dot ("Hallway ·Check at once").
+
 ## 0.2.1
 
 - Fixed: the battery could show a date as its charge, for example "2026 %" from a "battery replaced" sensor. Only a number in % (or with the battery device class) now counts as the charge; dates and voltages are left out.

@@ -1,5 +1,11 @@
 # Änderungsprotokoll
 
+## 0.3.0
+
+- Neuer Stil **Übersicht** (`summary`) für zwei, drei Melder: oben groß der Gesamtzustand mit Ring und LED, darunter je Melder eine kompakte Zeile. Zeilen mit Problem sind eingefärbt und nennen es.
+- Geändert: Ohne `style` bekommen zwei oder drei Melder jetzt die Übersicht statt der Raumliste. Wer die Raumliste behalten will, setzt `style: rooms`. Ab vier Meldern bleibt es bei der Raumliste.
+- Behoben: Im Alarmblock fehlte das Leerzeichen nach dem Punkt („Flur ·Sofort prüfen“).
+
 ## 0.2.1
 
 - Behoben: Die Batterie konnte ein Datum als Ladestand zeigen, etwa „2026 %“ von einem Sensor „Batterie gewechselt“. Als Ladestand zählt jetzt nur eine Zahl in % (oder mit der Geräteklasse Batterie); Datums- und Spannungssensoren werden übergangen.

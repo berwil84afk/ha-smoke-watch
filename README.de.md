@@ -4,7 +4,7 @@
 
 Eine Dashboard-Karte, die deine Rauchmelder auf einen Blick zeigt: Rauch, Sensorstörung, Verbindung, Batterie und Lebensdauer. Ist alles in Ordnung, bleibt sie ruhig. Ist etwas nicht in Ordnung, sagt sie, was los ist und was zu tun ist.
 
-![Smoke Watch Card in drei Stilen](docs/screenshots/de/card-styles.png)
+![Smoke Watch Card in vier Stilen](docs/screenshots/de/card-styles.png)
 
 ## Stile
 
@@ -12,6 +12,7 @@ Eine Dashboard-Karte, die deine Rauchmelder auf einen Blick zeigt: Rauch, Sensor
 |---|---|---|
 | `device` | Einen Melder als Gerät. Ring und LED haben die Farbe des Zustands und blinken bei Rauch. Darunter je ein Symbol für Sensor, Verbindung, Batterie und Lebensdauer; die Batterie zeigt ihren Füllstand, die Verbindung ihre Signalbalken. | Eine Raumansicht |
 | `alert` | Einen Melder als schmale Zeile, solange alles gut ist, sonst einen farbigen Alarmblock mit eigenen Knöpfen. | Übersichtsseiten |
+| `summary` | Zwei, drei Melder in einer Karte. Oben groß der Gesamtzustand mit Ring und LED, darunter je Melder eine kompakte Zeile mit Symbolen oder dem Problem. | Eine Etage, ein Bereich |
 | `rooms` | Alle Melder in einer Liste. Räume mit Problem sind hervorgehoben und nennen, was nicht stimmt. | Das Haupt-Dashboard |
 
 Zustände nach Wichtigkeit: **Rauch** › **Sensorstörung** › **Offline** › **Batterie schwach** › **Lebensdauer erreicht**.
@@ -27,6 +28,10 @@ Zustände nach Wichtigkeit: **Rauch** › **Sensorstörung** › **Offline** ›
 ![Stil Alarm zuerst in allen Zuständen](docs/screenshots/de/states-alert.png)
 
 **Raumliste** (`rooms`): Die Plakette im Kopf zählt die Melder mit Problem und hat die Farbe des schlimmsten. Räume mit Problem nennen jeden Prüfpunkt, der nicht in Ordnung ist.
+
+**Übersicht** (`summary`): Ring, LED und Statustext zeigen den schlimmsten Zustand und nennen, welcher Melder ihn hat; „(+1)“ heißt, ein weiterer Melder hat ein Problem. Zeilen mit Problem sind eingefärbt und nennen es statt der Symbole. Die Zeilen stehen nebeneinander, solange Platz ist.
+
+![Stil Übersicht: alles in Ordnung, Batterie schwach, Rauch, drei Melder](docs/screenshots/de/states-summary.png)
 
 ![Stil Raumliste: alles in Ordnung, Wartung fällig, Alarm](docs/screenshots/de/states-rooms.png)
 
@@ -47,7 +52,7 @@ entities:
   - binary_sensor.schlafzimmer_rauch
 ```
 
-Du gibst je Melder nur die **Rauch-Entität** an. Batterie, Verbindung, Störung und Lebensdauer sucht die Karte selbst auf demselben Gerät, dazu für die Symbole einen Batterie-Prozentwert und einen Signalsensor (Linkqualität, RSSI oder Signalstärke). Als Name nimmt sie den Gerätenamen; in der Raumliste lässt sie ein vorangestelltes „Rauchmelder“ weg, weil es schon im Kopf steht.
+Du gibst je Melder nur die **Rauch-Entität** an. Batterie, Verbindung, Störung und Lebensdauer sucht die Karte selbst auf demselben Gerät, dazu für die Symbole einen Batterie-Prozentwert und einen Signalsensor (Linkqualität, RSSI oder Signalstärke). Als Name nimmt sie den Gerätenamen; in der Übersicht und der Raumliste lässt sie ein vorangestelltes „Rauchmelder“ weg.
 
 Passt das bei deinen Meldern nicht, legst du sie von Hand fest (`null` schaltet einen Prüfpunkt ab):
 
@@ -66,7 +71,7 @@ entities:
 | Option | Standard | Bedeutung |
 |---|---|---|
 | `entities` | – | Rauch-Entitäten, als Text oder mit den Optionen oben |
-| `style` | `device` bei einem, `rooms` bei mehreren | `device`, `alert` oder `rooms` |
+| `style` | `device` bei einem, `summary` bei zwei oder drei, `rooms` ab vier Meldern | `device`, `alert`, `summary` oder `rooms` |
 | `title` | Melder- bzw. Raumname | Titel der Karte |
 | `battery_threshold` | `20` | Unter diesem Prozentwert gilt die Batterie als schwach (bei Sensoren in %) |
 
@@ -109,6 +114,6 @@ actions:
 
 ## Entwicklung
 
-`dev/preview.html` zeigt alle drei Stile mit simulierten Zuständen. Den Repository-Ordner ausliefern, zum Beispiel mit `python -m http.server`, und `/dev/preview.html` öffnen.
+`dev/preview.html` zeigt alle vier Stile mit simulierten Zuständen. Den Repository-Ordner ausliefern, zum Beispiel mit `python -m http.server`, und `/dev/preview.html` öffnen.
 
 Die Screenshots der README kommen aus `dev/screenshots.html` und `dev/preview.html`; `python dev/make_screenshots.py` erzeugt sie neu (braucht Chrome oder Edge und Pillow).

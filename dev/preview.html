@@ -80,6 +80,7 @@
       { name: EN ? "Call 112" : "Notruf 112", severity: "crit", tap_action: { action: "url", url_path: "tel:112" } },
     ] },
     { style: "alert", entities: ["binary_sensor.rm_garten_smoke"] },
+    { style: "summary", entities: ROOMS.slice(0, 2).map(([id]) => `binary_sensor.rm_${id}_smoke`) },
     { style: "rooms", entities: ROOMS.map(([id]) => `binary_sensor.rm_${id}_smoke`) },
   ];
   const cards = configs.map((c) => {

@@ -1,16 +1,20 @@
 /* Smoke Watch card: smoke detectors at a glance.
  *
- * Three styles:
- *   device - one detector drawn as a device, ring and LED in the state colour
- *   alert  - one detector as a slim line, a coloured alert block when something is wrong
- *   rooms  - all detectors in one list, problems highlighted
+ * Four styles:
+ *   device  - one detector drawn as a device, ring and LED in the state colour
+ *   alert   - one detector as a slim line, a coloured alert block when something is wrong
+ *   summary - a few detectors: the overall state large, one compact line per detector
+ *   rooms   - all detectors in one list, problems highlighted
  *
  * Each detector is given by its smoke entity. Battery, connection, sensor fault
  * and end of life are found on the same device; they can be set by hand too.
  */
 
-const CARD_VERSION = "0.2.1";
-const STYLES = ["device", "alert", "rooms"];
+const CARD_VERSION = "0.3.0";
+const STYLES = ["device", "alert", "summary", "rooms"];
+
+/** Style when none is set: one detector as a device, two or three as a summary, more as a list. */
+const defaultStyle = (n) => (n > 3 ? "rooms" : n > 1 ? "summary" : "device");
 
 const TEXT = {
   de: {
@@ -26,9 +30,10 @@ const TEXT = {
     eol_h: "Lebensdauer erreicht", eol_s: "Rauchmelder austauschen",
     detector: "Rauchmelder", detectors: "Rauchmelder", ok: "OK",
     all_ok: "Alle {n} OK", n_bad: "{b} von {n} mit Problem", checks_ok: "{o}/{n} OK",
+    sum_ok: "{n} Melder · kein Rauch · alle bereit",
     no_entities: "Noch kein Rauchmelder gewählt", not_found: "Entität nicht gefunden",
     entities: "Rauchmelder (Rauch-Entitäten)", title: "Titel", style: "Stil",
-    style_device: "Gerät (ein Melder)", style_alert: "Alarm zuerst (ein Melder)", style_rooms: "Raumliste (alle Melder)",
+    style_device: "Gerät (ein Melder)", style_alert: "Alarm zuerst (ein Melder)", style_summary: "Übersicht (wenige Melder)", style_rooms: "Raumliste (alle Melder)",
     battery_threshold: "Batterie schwach unter (%)",
   },
   en: {
@@ -44,9 +49,10 @@ const TEXT = {
     eol_h: "End of life", eol_s: "Replace the smoke detector",
     detector: "Smoke detector", detectors: "Smoke detectors", ok: "OK",
     all_ok: "All {n} OK", n_bad: "{b} of {n} with a problem", checks_ok: "{o}/{n} OK",
+    sum_ok: "{n} detectors · no smoke · all ready",
     no_entities: "No smoke detector chosen yet", not_found: "Entity not found",
     entities: "Smoke detectors (smoke entities)", title: "Title", style: "Style",
-    style_device: "Device (one detector)", style_alert: "Alert first (one detector)", style_rooms: "Room list (all detectors)",
+    style_device: "Device (one detector)", style_alert: "Alert first (one detector)", style_summary: "Summary (a few detectors)", style_rooms: "Room list (all detectors)",
     battery_threshold: "Battery low below (%)",
   },
 };
@@ -206,7 +212,8 @@ class SmokeWatchCard extends HTMLElement {
   static getStubConfig(hass) {
     const ids = Object.keys(hass.states).filter((id) => id.startsWith("binary_sensor.")
       && hass.states[id].attributes?.device_class === "smoke");
-    return { style: ids.length > 1 ? "rooms" : "device", entities: ids.slice(0, 6) };
+    const entities = ids.slice(0, 6);
+    return { style: defaultStyle(entities.length), entities };
   }
 
   static getConfigForm() {
@@ -239,7 +246,7 @@ class SmokeWatchCard extends HTMLElement {
   setConfig(config) {
     if (!config) throw new Error("invalid configuration");
     const entities = normaliseEntities(config.entities || (config.entity ? [config.entity] : []));
-    const style = STYLES.includes(config.style) ? config.style : (entities.length > 1 ? "rooms" : "device");
+    const style = STYLES.includes(config.style) ? config.style : defaultStyle(entities.length);
     this._config = { battery_threshold: 20, ...config, style };
     this._entities = entities;
     this._renderKey = "";
@@ -255,6 +262,7 @@ class SmokeWatchCard extends HTMLElement {
     const style = this._config?.style;
     if (style === "device") return 4;
     if (style === "alert") return 1;
+    if (style === "summary") return 2 + Math.ceil((this._entities?.length || 1) / 2);
     return 1 + (this._entities?.length || 1);
   }
 
@@ -262,6 +270,7 @@ class SmokeWatchCard extends HTMLElement {
     const style = this._config?.style;
     if (style === "device") return { columns: 6, rows: "auto", min_columns: 4, min_rows: 3 };
     if (style === "alert") return { columns: 12, rows: "auto", min_columns: 6, min_rows: 1 };
+    if (style === "summary") return { columns: 12, rows: "auto", min_columns: 6, min_rows: 2 };
     return { columns: 12, rows: "auto", min_columns: 6, min_rows: 2 };
   }
 
@@ -332,6 +341,7 @@ class SmokeWatchCard extends HTMLElement {
     let body;
     if (!detectors.length) body = `<div class="empty">${esc(t.no_entities)}</div>`;
     else if (this._config.style === "rooms") body = this._rooms(detectors, t);
+    else if (this._config.style === "summary") body = this._summary(detectors, t);
     else {
       const d = detectors[0];
       const e = this._evaluate(d);
@@ -384,19 +394,24 @@ class SmokeWatchCard extends HTMLElement {
     return icon(sev === "crit" ? "flame" : sev === "ok" ? "det" : sev === "off" ? "wifioff" : "alert");
   }
 
-  _device(d, e, t) {
-    const [head, sub] = this._headline(e, t);
-    const slots = [...Array(12)].map((_, i) => {
+  /** The detector drawn from above: body, ring and LED in the state colour; small ones without the vent slots. */
+  _disc(small = false) {
+    const slots = small ? "" : [...Array(12)].map((_, i) => {
       const a = (i * 30 * Math.PI) / 180;
       return `<line class="slot" x1="${60 + Math.cos(a) * 30}" y1="${60 + Math.sin(a) * 30}" x2="${60 + Math.cos(a) * 40}" y2="${60 + Math.sin(a) * 40}"/>`;
     }).join("");
+    return `<svg class="det" viewBox="0 0 120 120" aria-hidden="true"><circle class="body" cx="60" cy="60" r="54"/><circle class="ring" cx="60" cy="60" r="50"/>${slots}<circle class="body" cx="60" cy="60" r="20"/><circle class="led" cx="60" cy="60" r="${small ? 9 : 5}"/></svg>`;
+  }
+
+  _device(d, e, t) {
+    const [head, sub] = this._headline(e, t);
     const title = this._title(d, t);
     const chips = e.device.map((c) => {
       const label = this._label(c, t);
       return `<span class="chip c-${c.bad ? c.sev : "ok"}" title="${esc(label)}" role="img" aria-label="${esc(label)}">${this._checkIcon(c)}</span>`;
     }).join("");
     return `<button type="button" class="device tap" data-sev="${e.sev}" data-entity="${esc(d.entity)}">
-      <svg class="det" viewBox="0 0 120 120" aria-hidden="true"><circle class="body" cx="60" cy="60" r="54"/><circle class="ring" cx="60" cy="60" r="50"/>${slots}<circle class="body" cx="60" cy="60" r="20"/><circle class="led" cx="60" cy="60" r="5"/></svg>
+      ${this._disc()}
       <span class="dtext"><span class="dtitle">${esc(title)}</span><span class="dstatus">${esc(head)}</span><span class="dsub">${esc(sub)}</span></span>
       <span class="chips">${chips}</span></button>`;
   }
@@ -419,9 +434,37 @@ class SmokeWatchCard extends HTMLElement {
       .map((a, i) => `<button type="button" class="act" data-action="${i}">${esc(a.name)}</button>`).join("");
     return `<div class="alert" data-sev="${e.sev}">
       <button type="button" class="top tap" data-entity="${esc(d.entity)}">${this._badgeIcon(e.sev)}
-        <span><span class="h">${esc(head)}</span><span class="s">${esc(d.short)} ·${esc(sub)}</span></span></button>
+        <span><span class="h">${esc(head)}</span><span class="s">${esc(d.short)} · ${esc(sub)}</span></span></button>
       ${actions ? `<div class="actions">${actions}</div>` : ""}
       <div class="foot">${e.device.map((c) => `<span title="${esc(this._label(c, t))}">${this._checkIcon(c)}</span>`).join("")}</div></div>`;
+  }
+
+  _summary(detectors, t) {
+    const order = ["crit", "fault", "off", "warn"];
+    const rows = detectors.map((d) => ({ d, e: this._evaluate(d) }));
+    const bad = rows.filter((r) => r.e.sev !== "ok")
+      .sort((a, b) => order.indexOf(a.e.sev) - order.indexOf(b.e.sev));
+    const top = bad[0];
+    const sev = top ? top.e.sev : "ok";
+    const head = top ? t[`${top.e.msgKey}_h`] + (bad.length > 1 ? ` (+${bad.length - 1})` : "") : t.ok_h;
+    const sub = top
+      ? `${top.d.short} · ${top.e.missing ? t.not_found : t[`${top.e.msgKey}_s`]}`
+      : fmt(t.sum_ok, { n: rows.length });
+    const title = this._config.title ? `<span class="dtitle">${esc(this._config.title)}</span>` : "";
+    const lines = rows.map(({ d, e }) => {
+      const label = e.missing ? t.not_found
+        : e.bad.length ? t[PROBLEM[e.bad[0].k]] + (e.bad.length > 1 ? ` (+${e.bad.length - 1})` : "") : "";
+      // Name on top; below it the check icons while all is well, else what is wrong.
+      const below = e.sev === "ok"
+        ? `<span class="mini">${e.device.map((c) => `<span class="c-mute" title="${esc(this._label(c, t))}">${this._checkIcon(c)}</span>`).join("")}</span>`
+        : `<span class="pst">${esc(label)}</span>`;
+      return `<button type="button" class="srow tap" data-sev="${e.sev}" data-entity="${esc(d.entity)}" title="${esc(d.name)}">
+        ${this._disc(true)}<span class="txt"><span class="n">${esc(d.short)}</span>${below}</span></button>`;
+    }).join("");
+    return `<div class="sum" data-sev="${sev}">
+      <button type="button" class="shead tap" data-sev="${sev}" data-entity="${esc((top || rows[0]).d.entity)}">${this._disc()}
+        <span class="dtext">${title}<span class="dstatus">${esc(head)}</span><span class="dsub">${esc(sub)}</span></span></button>
+      <div class="srows">${lines}</div></div>`;
   }
 
   _rooms(detectors, t) {
@@ -535,6 +578,22 @@ const STYLE = `<style>
   .act:hover { background: rgba(255,255,255,.3); }
   .foot { display: flex; gap: 6px; opacity: .85; }
   .foot .ico { width: 16px; height: 16px; }
+
+  /* summary */
+  .sum { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+  .shead { display: flex; align-items: center; gap: 14px; }
+  .shead .det { width: 64px; height: 64px; flex: none; }
+  .shead .dtext { min-width: 0; }
+  .shead .dstatus { font-size: 19px; margin-top: 0; }
+  .srows { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+  .srow { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; box-sizing: border-box;
+    background: color-mix(in srgb, var(--primary-text-color, #000) 5%, transparent); }
+  .srow:not([data-sev="ok"]) { background: color-mix(in srgb, var(--s) 15%, transparent); }
+  .srow .det { width: 32px; height: 32px; flex: none; }
+  .srow .txt { gap: 2px; }
+  .srow .n { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .srow .mini .ico { width: 15px; height: 15px; }
+  .srow .pst { font-size: 12.5px; font-weight: 500; color: var(--s); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   /* rooms */
   .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--sw-line); }
